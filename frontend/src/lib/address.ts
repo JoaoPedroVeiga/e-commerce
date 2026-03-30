@@ -11,7 +11,7 @@ export const addressAPI = {
       headers: {
         'Content-Type': 'application/json',
       },
-      credentials: 'include',
+      credentials: 'include', // ← Isso envia os cookies
     });
 
     if (!response.ok) {
@@ -32,7 +32,7 @@ export const addressAPI = {
       headers: {
         'Content-Type': 'application/json',
       },
-      credentials: 'include',
+      credentials: 'include', // ← Isso envia os cookies
       body: JSON.stringify(addressData),
     });
 
@@ -51,7 +51,7 @@ export const addressAPI = {
       headers: {
         'Content-Type': 'application/json',
       },
-      credentials: 'include',
+      credentials: 'include', // ← Isso envia os cookies
       body: JSON.stringify(addressData),
     });
 
@@ -70,12 +70,21 @@ export const addressAPI = {
       headers: {
         'Content-Type': 'application/json',
       },
-      credentials: 'include',
+      credentials: 'include', // ← Isso envia os cookies
     });
 
     if (!response.ok) {
-      const error = await response.text();
-      throw new Error(error || 'Failed to search CEP');
+      let errorMessage = 'Failed to search CEP';
+
+      try {
+        const error = await response.json();
+        errorMessage = error.message || errorMessage;
+      } catch {
+        const errorText = await response.text();
+        errorMessage = errorText || errorMessage;
+      }
+
+      throw new Error(errorMessage);
     }
 
     return response.json();

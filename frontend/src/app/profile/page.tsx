@@ -122,37 +122,48 @@ export default function ProfilePage() {
     });
   };
 
-  // Buscar CEP automaticamente
-  const handleCepSearch = async (cep: string) => {
-    const cleanCep = cep.replace(/\D/g, '');
+const handleCepSearch = async (cepToSearch?: string) => {
+  try {
+    // Usa o cep passado como parâmetro OU do addressFormData
+    const cepValue = cepToSearch || addressFormData.cep;
+    const cleanCep = cepValue.replace(/\D/g, '');
     
-    if (cleanCep.length === 8) {
-      try {
-        setSearchingCep(true);
-        const cepData = await addressAPI.searchCEP(cleanCep);
-        
-        setAddressFormData(prev => ({
-          ...prev,
-          street: cepData.logradouro || '',
-          neighborhood: cepData.bairro || '',
-          city: cepData.localidade || '',
-          state: cepData.uf || '',
-        }));
-      } catch (err) {
-        console.error('Error searching CEP:', err);
-        // Limpa campos em caso de erro
-        setAddressFormData(prev => ({
-          ...prev,
-          street: '',
-          neighborhood: '',
-          city: '',
-          state: '',
-        }));
-      } finally {
-        setSearchingCep(false);
-      }
+    if (cleanCep.length !== 8) {
+      alert('Digite um CEP válido com 8 dígitos.');
+      return;
     }
-  };
+
+    setSearchingCep(true);
+    console.log('🔍 Buscando CEP:', cleanCep);
+    
+    const data = await addressAPI.searchCEP(cleanCep);
+    console.log('📦 Dados retornados da API:', data);
+
+    setAddressFormData((prev) => ({
+      ...prev,
+      street: data.logradouro || '',
+      neighborhood: data.bairro || '',
+      city: data.localidade || '',
+      state: data.uf || '',
+    }));
+    
+    setSuccess('CEP encontrado com sucesso!');
+  } catch (error: any) {
+    console.error('❌ Erro ao buscar CEP:', error);
+
+    // Tenta pegar a mensagem do backend
+    if (error.message.includes('CEP not found')) {
+      alert('CEP não encontrado. Verifique e tente novamente.');
+    } else if (error.message.includes('Invalid CEP format')) {
+      alert('Formato de CEP inválido.');
+    } else {
+      alert('Erro ao buscar CEP. Tente novamente mais tarde.');
+    }
+  } finally {
+    setSearchingCep(false);
+  }
+};
+
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -162,23 +173,31 @@ export default function ProfilePage() {
     }));
   };
 
-  const handleAddressInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
+const handleAddressInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const { name, value } = e.target;
+  
+  setAddressFormData(prev => {
+    const newData = { ...prev, [name]: value };
     
-    setAddressFormData(prev => {
-      const newData = { ...prev, [name]: value };
+    // Se o CEP foi alterado e tem 8 dígitos, busca automaticamente
+    if (name === 'cep') {
+      const cleanCep = value.replace(/\D/g, '');
       
-      // Se o CEP foi alterado e tem 8 dígitos, busca automaticamente
-      if (name === 'cep') {
-        const cleanCep = value.replace(/\D/g, '');
-        if (cleanCep.length === 8) {
+      // Formata o CEP (adiciona hífen)
+      if (cleanCep.length === 8) {
+        const formattedCep = `${cleanCep.slice(0, 5)}-${cleanCep.slice(5)}`;
+        newData.cep = formattedCep;
+        
+        // Busca o CEP após um pequeno delay
+        setTimeout(() => {
           handleCepSearch(cleanCep);
-        }
+        }, 500);
       }
-      
-      return newData;
-    });
-  };
+    }
+    
+    return newData;
+  });
+};
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

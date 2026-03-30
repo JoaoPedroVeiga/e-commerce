@@ -23,3 +23,24 @@ body {
 .animate-pulse {
   animation: bounce 2s infinite;
 }
+
+.nextjs-dev-indicator {
+  display: none !important;
+}
+
+/* Ou se for do React Query */
+[data-testid="react-query-devtools-panel"] {
+  display: none !important;
+}
+
+.nextjs-dev-overlay,
+.__next-build-error-overlay,
+#__next-build-watcher,
+.__next_dev_indicators__,
+#__next-build-watcher-badge,
+.nextjs-dev-indicator {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}

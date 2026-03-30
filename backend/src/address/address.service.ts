@@ -3,14 +3,19 @@ import {
   Injectable,
   ConflictException,
   NotFoundException,
+  BadRequestException,
+  ServiceUnavailableException,
+  Logger,
 } from '@nestjs/common';
 import { PrismaService } from 'prisma/prisma.service';
-import { ViaCepService, FormattedAddress } from '../viacep/viacep.service'; // ← Importe a interface
-import { CreateAddressDto } from './dto/create-address.dto';
+import { ViaCepService, FormattedAddress } from '../viacep/viacep.service';
 import { UpdateAddressDto } from './dto/update-address.dto';
+import { CreateAddressDto } from './dto/create-address.dto';
 
 @Injectable()
 export class AddressService {
+  private readonly logger = new Logger(AddressService.name);
+
   constructor(
     private prisma: PrismaService,
     private viaCepService: ViaCepService,
@@ -25,18 +30,32 @@ export class AddressService {
       throw new ConflictException('User already has an address');
     }
 
-    const viaCepData = await this.viaCepService.searchCep(createAddressDto.cep);
-    const formattedAddress: FormattedAddress =
-      this.viaCepService.formatAddress(viaCepData); // ← Tipo explícito
+    try {
+      const viaCepData = await this.viaCepService.searchCep(
+        createAddressDto.cep,
+      );
+      const formattedAddress: FormattedAddress =
+        this.viaCepService.formatAddress(viaCepData);
 
-    return this.prisma.address.create({
-      data: {
-        userId,
-        ...formattedAddress,
-        number: createAddressDto.number,
-        complement: createAddressDto.complement,
-      },
-    });
+      return this.prisma.address.create({
+        data: {
+          userId,
+          ...formattedAddress,
+          number: createAddressDto.number,
+          complement: createAddressDto.complement,
+        },
+      });
+    } catch (error) {
+      this.logger.error(`Error creating address for user ${userId}:`, error);
+
+      if (error instanceof BadRequestException) {
+        throw error; // Propaga erros de CEP inválido/não encontrado
+      }
+
+      throw new ServiceUnavailableException(
+        'Error creating address. Please try again.',
+      );
+    }
   }
 
   async findOne(userId: string) {
@@ -90,6 +109,15 @@ export class AddressService {
   }
 
   async searchCep(cep: string) {
-    return this.viaCepService.searchCep(cep);
+    this.logger.log(`Searching CEP: ${cep}`);
+
+    try {
+      const result = await this.viaCepService.searchCep(cep);
+      this.logger.log(`CEP found: ${result.cep}`);
+      return result;
+    } catch (error) {
+      this.logger.error(`Error searching CEP ${cep}:`, error);
+      throw error; // Propaga a exceção original
+    }
   }
 }

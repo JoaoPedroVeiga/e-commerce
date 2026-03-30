@@ -1,50 +1,33 @@
+version: '3.8'
+
 services:
   postgres:
-    container_name: e_commerce_db
     image: postgres:16-alpine
     environment:
       POSTGRES_PASSWORD: postgres
-      POSTGRES_USER: postgres
       POSTGRES_DB: e_commerce
     volumes:
-      - ./data/postgres:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql/data
     ports:
-      - 5432:5432
-    networks:
-      - ecommerce-network
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
+      - "5432:5432"
 
   backend:
     build: ./backend
     ports:
-      - 3000:3000
+      - "3000:3000"
     environment:
-      DATABASE_URL: "postgresql://postgres:postgres@postgres:5432/e_commerce?schema=public"
+      DATABASE_URL: "postgresql://postgres:postgres@postgres:5432/e_commerce"
     depends_on:
-      postgres:
-        condition: service_healthy
-    networks:
-      - ecommerce-network
+      - postgres
     command: >
-      sh -c "
-        npx prisma generate &&
-        npx prisma db push &&
-        npm run start:prod
-      "
+      sh -c "npx prisma db push && npm start"
 
   frontend:
     build: ./frontend
     ports:
-      - 3001:3000
+      - "3001:3000"
     depends_on:
       - backend
-    networks:
-      - ecommerce-network
 
-networks:
-  ecommerce-network:
-    driver: bridge
+volumes:
+  postgres_data:

@@ -11,71 +11,315 @@ import { cartAPI } from "./cart";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
 
+// Função de validação de credenciais
+const validateCredentials = (credentials: LoginData): void => {
+  if (!credentials.email || !credentials.password) {
+    throw new Error("Email and password are required");
+  }
+  
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(credentials.email)) {
+    throw new Error("Please enter a valid email address");
+  }
+  
+  if (credentials.password.length < 6) {
+    throw new Error("Password must be at least 6 characters long");
+  }
+};
+
 export const authAPI = {
   login: async (credentials: LoginData): Promise<AuthResponse> => {
-    const response = await fetch(`${API_BASE_URL}/auth/login`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      credentials: "include",
-      body: JSON.stringify(credentials),
+    console.log("🔐 Attempting login with:", { 
+      email: credentials.email,
+      passwordLength: credentials.password?.length || 0,
+      apiUrl: API_BASE_URL
     });
 
-    // Verifica o content-type antes de tentar parsear
-    const contentType = response.headers.get("content-type");
+    try {
+      // Validação antes de enviar
+      validateCredentials(credentials);
 
-    if (!response.ok) {
-      // Se for HTML, trata de forma diferente
-      if (contentType?.includes("text/html")) {
-        const errorHtml = await response.text();
-        console.error("Server returned HTML error:", errorHtml);
-        throw new Error("Authentication server error - please try again later");
-      } else {
-        const error = await response.text();
-        console.error("Login error:", error);
-        throw new Error(error || "Login failed");
+      const response = await fetch(`${API_BASE_URL}/auth/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          email: credentials.email.trim(),
+          password: credentials.password
+        }),
+      });
+
+      console.log("📡 Login response:", {
+        status: response.status,
+        statusText: response.statusText,
+        ok: response.ok,
+        contentType: response.headers.get("content-type")
+      });
+
+      const contentType = response.headers.get("content-type");
+
+      if (!response.ok) {
+        let errorMessage = "Login failed";
+        
+        try {
+          if (contentType?.includes("application/json")) {
+            const errorData = await response.json();
+            errorMessage = errorData.message || errorData.error || errorMessage;
+          } else {
+            const errorText = await response.text();
+            errorMessage = errorText || errorMessage;
+          }
+        } catch (parseError) {
+          console.error("Error parsing error response:", parseError);
+          errorMessage = `HTTP ${response.status}: Login failed`;
+        }
+        
+        console.error("❌ Login error details:", {
+          status: response.status,
+          statusText: response.statusText,
+          message: errorMessage
+        });
+        
+        throw new Error(errorMessage);
       }
-    }
 
-    // Verifica se a resposta é JSON válido
-    if (!contentType?.includes("application/json")) {
-      const rawResponse = await response.text();
-      console.error("Expected JSON but got:", rawResponse.substring(0, 200));
-      throw new Error("Invalid response format from server");
-    }
+      // Verifica se a resposta é JSON válido
+      if (!contentType?.includes("application/json")) {
+        const rawResponse = await response.text();
+        console.error("❌ Non-JSON response:", rawResponse.substring(0, 500));
+        throw new Error("Invalid response format from server");
+      }
 
-    return response.json();
+      const data = await response.json();
+      console.log("✅ Login successful:", { 
+        user: data.user?.email,
+        hasToken: !!data.token 
+      });
+      
+      return data;
+
+    } catch (error) {
+      console.error("💥 Login process error:", error);
+      throw error;
+    }
   },
 
   register: async (userData: RegisterData): Promise<AuthResponse> => {
-    const response = await fetch(`${API_BASE_URL}/auth/register`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      credentials: "include",
-      body: JSON.stringify(userData),
+    console.log("👤 Attempting registration:", {
+      email: userData.email,
+      name: userData.name,
+      apiUrl: API_BASE_URL
     });
 
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.message || "Registration failed");
-    }
+    try {
+      // Validação para registro
+      if (!userData.email || !userData.password || !userData.name) {
+        throw new Error("Name, email and password are required");
+      }
 
-    return response.json();
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(userData.email)) {
+        throw new Error("Please enter a valid email address");
+      }
+
+      if (userData.password.length < 6) {
+        throw new Error("Password must be at least 6 characters long");
+      }
+
+      const response = await fetch(`${API_BASE_URL}/auth/register`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          name: userData.name.trim(),
+          email: userData.email.trim(),
+          password: userData.password
+        }),
+      });
+
+      console.log("📡 Registration response:", {
+        status: response.status,
+        statusText: response.statusText,
+        ok: response.ok
+      });
+
+      if (!response.ok) {
+        let errorMessage = "Registration failed";
+        
+        try {
+          const contentType = response.headers.get("content-type");
+          if (contentType?.includes("application/json")) {
+            const errorData = await response.json();
+            errorMessage = errorData.message || errorData.error || errorMessage;
+          } else {
+            const errorText = await response.text();
+            errorMessage = errorText || errorMessage;
+          }
+        } catch (parseError) {
+          console.error("Error parsing error response:", parseError);
+          errorMessage = `HTTP ${response.status}: Registration failed`;
+        }
+        
+        throw new Error(errorMessage);
+      }
+
+      const data = await response.json();
+      console.log("✅ Registration successful:", { 
+        user: data.user?.email 
+      });
+      
+      return data;
+
+    } catch (error) {
+      console.error("💥 Registration process error:", error);
+      throw error;
+    }
   },
 
   logout: async (): Promise<void> => {
-    const response = await fetch(`${API_BASE_URL}/auth/logout`, {
-      method: "POST",
-      credentials: "include",
-    });
+    console.log("🚪 Attempting logout");
+    
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/logout`, {
+        method: "POST",
+        credentials: "include",
+      });
 
-    if (!response.ok) {
-      throw new Error("Logout failed");
+      console.log("📡 Logout response:", {
+        status: response.status,
+        statusText: response.statusText,
+        ok: response.ok
+      });
+
+      if (!response.ok) {
+        throw new Error("Logout failed");
+      }
+
+      console.log("✅ Logout successful");
+      
+    } catch (error) {
+      console.error("💥 Logout process error:", error);
+      throw error;
     }
   },
+
+  getProfile: async (): Promise<User> => {
+    console.log("👤 Fetching user profile");
+    
+    try {
+      const response = await fetch(`${API_BASE_URL}/users/profile/me`, {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+      });
+
+      console.log("📡 Profile response:", {
+        status: response.status,
+        statusText: response.statusText,
+        ok: response.ok
+      });
+
+      if (!response.ok) {
+        const error = await response.text();
+        throw new Error(error || "Failed to fetch user profile");
+      }
+
+      const data = await response.json();
+      console.log("✅ Profile fetched successfully:", { 
+        user: data.email 
+      });
+      
+      return data;
+
+    } catch (error) {
+      console.error("💥 Profile fetch error:", error);
+      throw error;
+    }
+  },
+
+  updateProfile: async (profileData: { name: string }): Promise<User> => {
+    console.log("✏️ Updating profile:", profileData);
+    
+    try {
+      const response = await fetch(`${API_BASE_URL}/users/profile/me`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify(profileData),
+      });
+
+      console.log("📡 Profile update response:", {
+        status: response.status,
+        statusText: response.statusText,
+        ok: response.ok
+      });
+
+      if (!response.ok) {
+        const error = await response.text();
+        throw new Error(error || "Failed to update profile");
+      }
+
+      const data = await response.json();
+      console.log("✅ Profile updated successfully");
+      
+      return data;
+
+    } catch (error) {
+      console.error("💥 Profile update error:", error);
+      throw error;
+    }
+  },
+
+  deleteAccount: async (): Promise<{ message: string }> => {
+    console.log("🗑️ Deleting account");
+    
+    try {
+      const response = await fetch(`${API_BASE_URL}/users/profile/me`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+      });
+
+      console.log("📡 Delete account response:", {
+        status: response.status,
+        statusText: response.statusText,
+        ok: response.ok
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        let errorMessage = 'Failed to delete account';
+        
+        try {
+          const errorJson = JSON.parse(errorText);
+          errorMessage = errorJson.message || errorMessage;
+        } catch {
+          errorMessage = errorText || errorMessage;
+        }
+        
+        throw new Error(errorMessage);
+      }
+
+      console.log("✅ Account deleted successfully");
+      
+      return { message: 'Account deleted successfully' };
+
+    } catch (error) {
+      console.error("💥 Account deletion error:", error);
+      throw error;
+    }
+  },
+
 
   getProfile: async (): Promise<User> => {
     const response = await fetch(`${API_BASE_URL}/users/profile/me`, {

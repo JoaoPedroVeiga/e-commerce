@@ -150,7 +150,7 @@ export default function CartPage() {
           </div>
           <p className="text-gray-500 mb-6 text-base md:text-lg">Seu carrinho está vazio</p>
           <Link
-            href="/products"
+            href="/"
             className="inline-block px-6 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors min-h-[44px] text-sm md:text-base"
           >
             Continuar Comprando

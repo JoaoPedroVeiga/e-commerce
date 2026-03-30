@@ -18,10 +18,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={inter.className}>
+      <body className={inter.className} suppressHydrationWarning>
         <AuthProvider>
           <Navigation />
-          <main className="pt-16"> {/* Adiciona padding-top igual à altura do Navigation */}
+          <main className="pt-16">
             {children}
           </main>
         </AuthProvider>
